@@ -1,11 +1,10 @@
 import dotenv from 'dotenv';
 dotenv.config();
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 import { connectDB } from '../config/db.js';
 import { Instructor } from '../models/Instructor.js';
 
-// Seed data for the Instructor Portal NoSQL injection lab.
-// Passwords are plaintext ON PURPOSE (see Instructor model / Flow.md).
 const instructors = [
   {
     name: 'Prof. Alice Smith',
@@ -50,7 +49,12 @@ const instructors = [
 async function run() {
   await connectDB();
   await Instructor.deleteMany({});
-  const created = await Instructor.insertMany(instructors);
+  // Hash fixture passwords before insertion so the database never stores plaintext credentials.
+  const hashedInstructors = await Promise.all(instructors.map(async (instructor) => ({
+    ...instructor,
+    password: await bcrypt.hash(instructor.password, 10)
+  })));
+  const created = await Instructor.insertMany(hashedInstructors);
   console.log(`Seeded ${created.length} instructor(s):`);
   for (const i of created) {
     console.log(`  - ${i.username} (${i.role})`);
